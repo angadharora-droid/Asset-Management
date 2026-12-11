@@ -71,6 +71,7 @@ export default function UsersPage() {
                       {u.name} {isSelf && <span className="text-muted font-normal text-[12px]">(you)</span>}
                     </div>
                     <div className="text-[12.5px] text-muted truncate">{u.email}</div>
+                    {u.loginId && <div className="text-[12.5px] text-muted truncate">Login ID: {u.loginId}</div>}
                     <div className="text-[11px] text-muted/80 mt-0.5">Added {fmtDate(u.createdAt)}</div>
                   </div>
                   <div className="flex flex-col items-end gap-1.5 flex-none">

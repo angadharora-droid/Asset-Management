@@ -5,6 +5,8 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
+    // Optional sign-in name set by an admin (e.g. "rakesh.k"). Left unset, never '' or null.
+    loginId: { type: String, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['admin', 'member'], default: 'member' },
     active: { type: Boolean, default: true },
@@ -14,6 +16,9 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Unique only among accounts that have a login ID (works on MongoDB and DocumentDB).
+userSchema.index({ loginId: 1 }, { unique: true, partialFilterExpression: { loginId: { $gt: '' } } });
 
 userSchema.methods.verifyPassword = function (password) {
   return bcrypt.compare(password, this.passwordHash);
@@ -25,6 +30,7 @@ userSchema.methods.toSafe = function () {
     id: this._id,
     name: this.name,
     email: this.email,
+    loginId: this.loginId || '',
     role: this.role,
     active: this.active,
     createdAt: this.createdAt,

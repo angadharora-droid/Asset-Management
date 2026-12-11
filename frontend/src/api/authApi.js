@@ -1,7 +1,8 @@
 import api, { unwrap, setToken } from './assetApi.js';
 
-export async function login(email, password) {
-  const data = await unwrap(api.post('/auth/login', { email, password }));
+// `identifier` is an email or a login ID; the server tells them apart by the '@'.
+export async function login(identifier, password) {
+  const data = await unwrap(api.post('/auth/login', { identifier, password }));
   setToken(data.token);
   return data.user;
 }

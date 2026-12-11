@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import { signToken } from '../utils/jwt.js';
 import { verifySsoToken } from '../lib/ssoClient.js';
 import { credentialError } from '../utils/credential.js';
+import { normalizeLoginId, loginIdError, isLoginIdTaken, LOGIN_ID_TAKEN } from '../utils/loginId.js';
 
 // Per-account lockout after repeated wrong PINs/passwords. Kept on the user
 // record (not in memory) so it holds across instances and restarts.
@@ -15,14 +16,15 @@ const LOCK_MINUTES = 5;
 // login takes the same time whether or not the account exists (no timing enum).
 const DUMMY_HASH = bcrypt.hashSync('unused-placeholder-password', 12);
 
-// POST /api/auth/login
+// POST /api/auth/login — sign in with an email or a login ID. Login IDs never
+// contain '@', so the identifier's shape picks the lookup.
 export async function login(req, res) {
-  const email = String(req.body.email || '').toLowerCase().trim();
+  const identifier = String(req.body.identifier || req.body.email || '').toLowerCase().trim();
   const password = String(req.body.password || '');
-  if (!email || !password) {
+  if (!identifier || !password) {
     return res.status(400).json({ message: 'Email and PIN or password are required.' });
   }
-  const user = await User.findOne({ email });
+  const user = await User.findOne(identifier.includes('@') ? { email: identifier } : { loginId: identifier });
   if (user?.lockedUntil && user.lockedUntil > new Date()) {
     const retryAfterSeconds = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000);
     res.set('Retry-After', String(retryAfterSeconds));
@@ -89,6 +91,7 @@ export async function createUser(req, res) {
   const email = String(req.body.email || '').toLowerCase().trim();
   const password = String(req.body.password || '');
   const role = req.body.role === 'admin' ? 'admin' : 'member';
+  const loginId = normalizeLoginId(req.body.loginId);
 
   if (!name || !email || !password) {
     return res.status(400).json({ message: 'Name, email and PIN or password are required.' });
@@ -100,12 +103,25 @@ export async function createUser(req, res) {
   if (credError) {
     return res.status(400).json({ message: credError });
   }
+  const idError = loginIdError(loginId);
+  if (idError) {
+    return res.status(400).json({ message: idError });
+  }
   if (await User.findOne({ email })) {
     return res.status(409).json({ message: 'A user with this email already exists.' });
   }
+  if (loginId && (await User.exists({ loginId }))) {
+    return res.status(409).json({ message: LOGIN_ID_TAKEN });
+  }
 
   const passwordHash = await User.hashPassword(password);
-  const user = await User.create({ name, email, passwordHash, role });
+  let user;
+  try {
+    user = await User.create({ name, email, passwordHash, role, ...(loginId ? { loginId } : {}) });
+  } catch (err) {
+    if (isLoginIdTaken(err)) return res.status(409).json({ message: LOGIN_ID_TAKEN });
+    throw err;
+  }
   res.status(201).json(user.toSafe());
 }
 
@@ -138,6 +154,18 @@ export async function updateUser(req, res) {
   if (body.name !== undefined) user.name = String(body.name).trim() || user.name;
   if (body.role !== undefined) user.role = body.role === 'admin' ? 'admin' : 'member';
   if (body.active !== undefined) user.active = !!body.active;
+  // Login ID: set, change, or clear (an empty value removes it).
+  if (body.loginId !== undefined) {
+    const loginId = normalizeLoginId(body.loginId);
+    const idError = loginIdError(loginId);
+    if (idError) {
+      return res.status(400).json({ message: idError });
+    }
+    if (loginId && (await User.exists({ loginId, _id: { $ne: user._id } }))) {
+      return res.status(409).json({ message: LOGIN_ID_TAKEN });
+    }
+    user.loginId = loginId || undefined;
+  }
   if (body.password) {
     const credError = credentialError(body.password);
     if (credError) {
@@ -149,7 +177,12 @@ export async function updateUser(req, res) {
     user.lockedUntil = null;
   }
 
-  await user.save();
+  try {
+    await user.save();
+  } catch (err) {
+    if (isLoginIdTaken(err)) return res.status(409).json({ message: LOGIN_ID_TAKEN });
+    throw err;
+  }
 
   // Re-check after the write to close the read-modify-write race window: if a
   // concurrent change left zero active admins, revert this one.

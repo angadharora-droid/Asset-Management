@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { Btn, Banner, inputCls } from '../ui.jsx';
-import { IconMail, IconLock, IconEye, IconEyeOff, IconShield } from '../Icon.jsx';
+import { IconUser, IconLock, IconEye, IconEyeOff, IconShield } from '../Icon.jsx';
 
 export default function Login() {
   const { login } = useAuth();
@@ -15,7 +15,7 @@ export default function Login() {
     e.preventDefault();
     setError('');
     if (!email.trim() || !password) {
-      setError('Enter your email and PIN or password.');
+      setError('Enter your email or login ID and your PIN or password.');
       return;
     }
     setBusy(true);
@@ -59,17 +59,20 @@ export default function Login() {
             )}
 
             <label htmlFor="login-email" className="block text-[12.5px] font-semibold text-navy mb-1">
-              Email
+              Email or login ID
             </label>
             <div className="relative mb-4">
-              <IconMail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <IconUser size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
                 id="login-email"
-                type="email"
-                autoComplete="email"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 aria-invalid={!!error}
                 className={`${inputCls} !pl-9`}
-                placeholder="you@centrepoint.local"
+                placeholder="you@centrepoint.local or rakesh.k"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
