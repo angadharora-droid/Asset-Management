@@ -4,6 +4,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Btn, Banner, Label, inputCls, selectCls } from '../ui.jsx';
 import { IconCheck } from '../Icon.jsx';
 import Modal from '../Modal.jsx';
+import { credentialError, MIN_PASSWORD } from '../../utils/credential.js';
 
 export default function UserModal({ mode, user, isSelf, onClose, onSaved }) {
   const showToast = useToast();
@@ -25,9 +26,10 @@ export default function UserModal({ mode, user, isSelf, onClose, onSaved }) {
     if (!form.name.trim()) return setError('Name is required.');
     if (!editing) {
       if (!form.email.trim()) return setError('Email is required.');
-      if (form.password.length < 8) return setError('Password must be at least 8 characters.');
-    } else if (form.password && form.password.length < 8) {
-      return setError('Password must be at least 8 characters.');
+      if (!form.password) return setError('PIN or password is required.');
+    }
+    if (form.password && credentialError(form.password)) {
+      return setError(credentialError(form.password));
     }
     setSaving(true);
     try {
@@ -114,7 +116,7 @@ export default function UserModal({ mode, user, isSelf, onClose, onSaved }) {
       {isSelf && <div className="text-[11.5px] text-muted mt-1">You can't change your own role or disable yourself.</div>}
 
       <Label>
-        {editing ? 'Reset password (optional)' : 'Password'} {!editing && <span className="text-damaged">*</span>}
+        {editing ? 'New PIN or password (optional)' : 'PIN or password'} {!editing && <span className="text-damaged">*</span>}
       </Label>
       <div className="relative">
         <input
@@ -122,7 +124,7 @@ export default function UserModal({ mode, user, isSelf, onClose, onSaved }) {
           type={showPw ? 'text' : 'password'}
           value={form.password}
           onChange={(e) => set('password', e.target.value)}
-          placeholder={editing ? 'Leave blank to keep current' : 'At least 8 characters'}
+          placeholder={editing ? 'Leave blank to keep current' : '6-digit PIN or password'}
           autoComplete="new-password"
         />
         <button
@@ -134,6 +136,7 @@ export default function UserModal({ mode, user, isSelf, onClose, onSaved }) {
           {showPw ? 'Hide' : 'Show'}
         </button>
       </div>
+      <div className="text-[11.5px] text-muted mt-1">A 6-digit PIN, or a password of at least {MIN_PASSWORD} characters.</div>
     </Modal>
   );
 }

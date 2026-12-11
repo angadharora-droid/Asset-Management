@@ -4,8 +4,12 @@ import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { signToken } from '../utils/jwt.js';
 import { verifySsoToken } from '../lib/ssoClient.js';
+import { credentialError } from '../utils/credential.js';
 
-const MIN_PASSWORD = 8;
+// Per-account lockout after repeated wrong PINs/passwords. Kept on the user
+// record (not in memory) so it holds across instances and restarts.
+const MAX_ATTEMPTS = 5;
+const LOCK_MINUTES = 5;
 
 // A valid bcrypt hash to compare against when an email isn't found, so a failed
 // login takes the same time whether or not the account exists (no timing enum).
@@ -16,13 +20,34 @@ export async function login(req, res) {
   const email = String(req.body.email || '').toLowerCase().trim();
   const password = String(req.body.password || '');
   if (!email || !password) {
-    return res.status(400).json({ message: 'Email and password are required.' });
+    return res.status(400).json({ message: 'Email and PIN or password are required.' });
   }
   const user = await User.findOne({ email });
+  if (user?.lockedUntil && user.lockedUntil > new Date()) {
+    const retryAfterSeconds = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000);
+    res.set('Retry-After', String(retryAfterSeconds));
+    return res.status(423).json({
+      message: `Too many attempts. Try again in ${Math.ceil(retryAfterSeconds / 60)} minute(s).`,
+      retryAfterSeconds,
+    });
+  }
   const ok = user ? await user.verifyPassword(password) : await bcrypt.compare(password, DUMMY_HASH);
-  // Uniform response whether the user is missing or the password is wrong.
+  if (user && !ok) {
+    user.failedAttempts = (user.failedAttempts || 0) + 1;
+    if (user.failedAttempts >= MAX_ATTEMPTS) {
+      user.failedAttempts = 0;
+      user.lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60 * 1000);
+    }
+    await user.save();
+  }
+  // Uniform response whether the user is missing or the PIN/password is wrong.
   if (!user || !ok) {
-    return res.status(401).json({ message: 'Invalid email or password.' });
+    return res.status(401).json({ message: 'Invalid email or PIN/password.' });
+  }
+  if (user.failedAttempts || user.lockedUntil) {
+    user.failedAttempts = 0;
+    user.lockedUntil = null;
+    await user.save();
   }
   if (!user.active) {
     return res.status(403).json({ message: 'This account has been disabled.' });
@@ -66,13 +91,14 @@ export async function createUser(req, res) {
   const role = req.body.role === 'admin' ? 'admin' : 'member';
 
   if (!name || !email || !password) {
-    return res.status(400).json({ message: 'Name, email and password are required.' });
+    return res.status(400).json({ message: 'Name, email and PIN or password are required.' });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ message: 'Please enter a valid email address.' });
   }
-  if (password.length < MIN_PASSWORD) {
-    return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD} characters.` });
+  const credError = credentialError(password);
+  if (credError) {
+    return res.status(400).json({ message: credError });
   }
   if (await User.findOne({ email })) {
     return res.status(409).json({ message: 'A user with this email already exists.' });
@@ -113,10 +139,14 @@ export async function updateUser(req, res) {
   if (body.role !== undefined) user.role = body.role === 'admin' ? 'admin' : 'member';
   if (body.active !== undefined) user.active = !!body.active;
   if (body.password) {
-    if (String(body.password).length < MIN_PASSWORD) {
-      return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD} characters.` });
+    const credError = credentialError(body.password);
+    if (credError) {
+      return res.status(400).json({ message: credError });
     }
     user.passwordHash = await User.hashPassword(String(body.password));
+    // A reset by an admin also lifts any wrong-try lock.
+    user.failedAttempts = 0;
+    user.lockedUntil = null;
   }
 
   await user.save();

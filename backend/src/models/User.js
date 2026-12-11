@@ -8,6 +8,9 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['admin', 'member'], default: 'member' },
     active: { type: Boolean, default: true },
+    // Wrong-try lockout: 5 wrong PINs/passwords lock sign-in for 5 minutes.
+    failedAttempts: { type: Number, default: 0 },
+    lockedUntil: { type: Date, default: null },
   },
   { timestamps: true }
 );

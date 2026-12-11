@@ -15,7 +15,7 @@ export default function Login() {
     e.preventDefault();
     setError('');
     if (!email.trim() || !password) {
-      setError('Enter your email and password.');
+      setError('Enter your email and PIN or password.');
       return;
     }
     setBusy(true);
@@ -76,7 +76,7 @@ export default function Login() {
             </div>
 
             <label htmlFor="login-password" className="block text-[12.5px] font-semibold text-navy mb-1">
-              Password
+              PIN or password
             </label>
             <div className="relative">
               <IconLock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -86,14 +86,14 @@ export default function Login() {
                 autoComplete="current-password"
                 aria-invalid={!!error}
                 className={`${inputCls} !pl-9 !pr-11`}
-                placeholder="••••••••"
+                placeholder="6-digit PIN or password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
               <button
                 type="button"
                 onClick={() => setShow((s) => !s)}
-                aria-label={show ? 'Hide password' : 'Show password'}
+                aria-label={show ? 'Hide PIN or password' : 'Show PIN or password'}
                 aria-pressed={show}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-muted hover:text-navy rounded-md
                            focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-light transition-colors"
