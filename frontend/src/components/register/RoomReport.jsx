@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom';
 import { codeLabel } from '../../utils/asset.js';
 import { fmtDate, fmtDateTime, inr } from '../../utils/format.js';
 import { useSite } from '../../context/SiteContext.jsx';
-import { Badge, Btn, inputCls, statusVariant, conditionVariant, EmptyState } from '../ui.jsx';
-import { IconSearch, IconDownload, IconMapPin, IconClipboardList } from '../Icon.jsx';
+import { Badge, inputCls, statusVariant, conditionVariant, EmptyState } from '../ui.jsx';
+import { IconSearch, IconMapPin, IconClipboardList } from '../Icon.jsx';
 import Modal from '../Modal.jsx';
 import { usePhotoPrint } from '../../hooks/usePhotoPrint.js';
-import { PhotoToggle, PdfBtn, PhotoRow } from '../reports/PrintPhotos.jsx';
+import { PhotoToggle, PdfBtn, ExcelBtn, PhotoRow } from '../reports/PrintPhotos.jsx';
+import { writeWorkbook } from '../reports/reportUtils.js';
 
 // How many physical tags an entry covers.
 const unitCount = (e) => (e.seqStart != null && e.seqEnd != null ? e.seqEnd - e.seqStart + 1 : 1);
@@ -70,8 +71,7 @@ export default function RoomReport({ assets, onClose }) {
   const printer = usePhotoPrint(useMemo(() => filtered.flatMap((r) => r.entries), [filtered]));
   const totalUnits = rooms.reduce((s, r) => s + r.units, 0);
 
-  async function exportExcel() {
-    const XLSX = await import('xlsx');
+  function exportExcel() {
     const summary = rooms.map((r) => ({
       Room: r.room,
       Floor: r.floors.join(', '),
@@ -95,10 +95,13 @@ export default function RoomReport({ assets, onClose }) {
         'Est. Value': e.estimatedValue ?? '',
       }))
     );
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Room Summary');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detail), 'Room Detail');
-    XLSX.writeFile(wb, `${site.code}_Room_Report_${fmtDate(new Date().toISOString())}.xlsx`);
+    const entries = rooms.flatMap((r) => r.entries); // same order as `detail`
+    printer.exportExcel(entries, (photosOf) =>
+      writeWorkbook(`${site.code}_Room_Report_${fmtDate(new Date().toISOString())}.xlsx`, [
+        { name: 'Room Summary', rows: summary },
+        { name: 'Room Detail', rows: detail, photos: photosOf && entries.map(photosOf) },
+      ])
+    );
   }
 
   return (
@@ -124,9 +127,7 @@ export default function RoomReport({ assets, onClose }) {
             <PdfBtn printer={printer} iconSize={16} disabled={!filtered.length} className="flex-1">
               Save as PDF
             </PdfBtn>
-            <Btn variant="gold" icon={<IconDownload size={16} />} onClick={exportExcel} disabled={!rooms.length} className="flex-1">
-              Excel
-            </Btn>
+            <ExcelBtn printer={printer} iconSize={16} onClick={exportExcel} disabled={!rooms.length} className="flex-1" />
           </div>
         </>
       }

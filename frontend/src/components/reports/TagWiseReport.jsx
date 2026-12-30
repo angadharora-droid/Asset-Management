@@ -1,11 +1,11 @@
 import { Fragment, useMemo, useState } from 'react';
-import { Badge, Btn, inputCls, selectCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
-import { IconSearch, IconDownload, IconTag } from '../Icon.jsx';
+import { Badge, inputCls, selectCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
+import { IconSearch, IconTag } from '../Icon.jsx';
 import { STATUS_OPTIONS, CONDITION_OPTIONS } from '../../constants/categories.js';
 import { tagRows, exportSheets } from './reportUtils.js';
 import ReportPrint from './ReportPrint.jsx';
 import { usePhotoPrint } from '../../hooks/usePhotoPrint.js';
-import { PhotoToggle, PdfBtn, PhotoRow } from './PrintPhotos.jsx';
+import { PhotoToggle, PdfBtn, ExcelBtn, PhotoRow } from './PrintPhotos.jsx';
 
 // Tag-wise report: every physical tag (unit) in the register as its own row,
 // expanded from each entry's condition segments so a split batch shows each
@@ -30,9 +30,10 @@ export default function TagWiseReport({ assets }) {
     [rows, q, statusF, conditionF]
   );
 
-  // Photos belong to the entry, not to one tag, so they print once: under the
-  // last listed tag of each entry (a photo added for one tag is captioned with it).
-  const printer = usePhotoPrint(useMemo(() => [...new Set(filtered.map((r) => r.asset))], [filtered]));
+  // Photos belong to the entry, not to one tag, so they appear once: with
+  // the last listed tag of each entry (a photo added for one tag is captioned with it).
+  const entries = useMemo(() => [...new Set(filtered.map((r) => r.asset))], [filtered]);
+  const printer = usePhotoPrint(entries);
   const endsEntry = (i) => filtered[i + 1]?.asset !== filtered[i].asset;
 
   function exportExcel() {
@@ -49,7 +50,11 @@ export default function TagWiseReport({ assets }) {
       'Handover': r.accepted,
       'Serial No.': r.serial,
     }));
-    exportSheets('Tag_Wise_Report', [{ name: 'Tags', rows: out }]);
+    printer.exportExcel(entries, (photosOf) =>
+      exportSheets('Tag_Wise_Report', [
+        { name: 'Tags', rows: out, photos: photosOf && filtered.map((r, i) => (endsEntry(i) ? photosOf(r.asset) : [])) },
+      ])
+    );
   }
 
   const filtering = q || statusF || conditionF;
@@ -84,7 +89,7 @@ export default function TagWiseReport({ assets }) {
         <div className="flex items-center gap-2">
           <PhotoToggle printer={printer} className="mr-1" />
           <PdfBtn sm printer={printer} disabled={!filtered.length} />
-          <Btn variant="gold" sm icon={<IconDownload size={15} />} onClick={exportExcel} disabled={!filtered.length}>Excel</Btn>
+          <ExcelBtn sm printer={printer} onClick={exportExcel} disabled={!filtered.length} />
         </div>
       </div>
 

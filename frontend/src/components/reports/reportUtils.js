@@ -120,15 +120,27 @@ export function distribution(counts) {
 
 // Excel export shared by every report: named sheets from row arrays. The file
 // is prefixed with the open site's code.
-export async function exportSheets(fileBase, sheets) {
+export function exportSheets(fileBase, sheets) {
+  const stamp = new Date().toISOString().slice(0, 10);
+  return writeWorkbook(`${getSiteCode() || 'CPA'}_${fileBase}_${stamp}.xlsx`, sheets);
+}
+
+// A sheet may carry `photos`: one list of { dataUrl, caption } per row. SheetJS
+// cannot embed pictures, so those workbooks are written by photoWorkbook.
+export async function writeWorkbook(fileName, sheets) {
+  // Excel refuses these characters in a sheet name ("Floor / Area Summary").
+  sheets = sheets.map((s) => ({ ...s, name: s.name.replace(/\s*[\\/?*:[\]]\s*/g, '-').slice(0, 31) }));
+  if (sheets.some((s) => s.photos)) {
+    const { writePhotoWorkbook } = await import('./photoWorkbook.js');
+    return writePhotoWorkbook(fileName, sheets);
+  }
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   for (const { name, rows } of sheets) {
     if (!rows?.length) continue;
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name.slice(0, 31));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name);
   }
-  const stamp = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `${getSiteCode() || 'CPA'}_${fileBase}_${stamp}.xlsx`);
+  XLSX.writeFile(wb, fileName);
 }
 
 export { codeLabel };

@@ -1,12 +1,12 @@
 import { Btn } from '../ui.jsx';
-import { IconPrinter } from '../Icon.jsx';
+import { IconPrinter, IconDownload } from '../Icon.jsx';
 
-// "Include photos" tick box for a report's PDF. `printer` is usePhotoPrint().
+// "Include photos" tick box for a report's PDF and Excel file. `printer` is usePhotoPrint().
 export function PhotoToggle({ printer, className = '' }) {
   const { withPhotos, setWithPhotos, hasPhotos, progress } = printer;
   return (
     <label
-      title={hasPhotos ? 'Print each entry’s photos in the PDF' : 'No entry in this report has photos'}
+      title={hasPhotos ? 'Put each entry’s photos in the PDF and Excel file' : 'No entry in this report has photos'}
       className={`inline-flex items-center gap-2 text-[12.5px] font-semibold text-navy select-none ${
         hasPhotos ? 'cursor-pointer' : 'opacity-50'
       } ${className}`}
@@ -18,10 +18,12 @@ export function PhotoToggle({ printer, className = '' }) {
         disabled={!hasPhotos || !!progress}
         onChange={(e) => setWithPhotos(e.target.checked)}
       />
-      Photos in PDF
+      Include photos
     </label>
   );
 }
+
+const PhotoProgress = ({ progress }) => <span className="tnum">Photos {progress.done}/{progress.total}</span>;
 
 // The report's PDF button; shows how far the photos have loaded.
 export function PdfBtn({ printer, disabled, children = 'PDF', iconSize = 15, ...props }) {
@@ -31,11 +33,27 @@ export function PdfBtn({ printer, disabled, children = 'PDF', iconSize = 15, ...
       variant="ghost"
       icon={<IconPrinter size={iconSize} />}
       onClick={print}
-      loading={!!progress}
+      loading={progress?.kind === 'pdf'}
       disabled={disabled || !!progress}
       {...props}
     >
-      {progress ? <span className="tnum">Photos {progress.done}/{progress.total}</span> : children}
+      {progress?.kind === 'pdf' ? <PhotoProgress progress={progress} /> : children}
+    </Btn>
+  );
+}
+
+// The report's Excel button, with the same progress display.
+export function ExcelBtn({ printer, disabled, iconSize = 15, ...props }) {
+  const { progress } = printer;
+  return (
+    <Btn
+      variant="gold"
+      icon={<IconDownload size={iconSize} />}
+      loading={progress?.kind === 'excel'}
+      disabled={disabled || !!progress}
+      {...props}
+    >
+      {progress?.kind === 'excel' ? <PhotoProgress progress={progress} /> : 'Excel'}
     </Btn>
   );
 }

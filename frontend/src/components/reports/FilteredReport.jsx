@@ -1,11 +1,11 @@
 import { Fragment, useMemo, useState } from 'react';
 import { fmtDateTime } from '../../utils/format.js';
-import { Badge, Btn, inputCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
-import { IconSearch, IconDownload, IconAlert } from '../Icon.jsx';
+import { Badge, inputCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
+import { IconSearch, IconAlert } from '../Icon.jsx';
 import { unitCount, exportSheets, codeLabel } from './reportUtils.js';
 import ReportPrint from './ReportPrint.jsx';
 import { usePhotoPrint } from '../../hooks/usePhotoPrint.js';
-import { PhotoToggle, PdfBtn, PhotoRow } from './PrintPhotos.jsx';
+import { PhotoToggle, PdfBtn, ExcelBtn, PhotoRow } from './PrintPhotos.jsx';
 
 // A report that is a focused list of entries needing attention — the predicate
 // decides which entries qualify and `reason` explains why each one is flagged.
@@ -43,7 +43,11 @@ export default function FilteredReport({ assets, config }) {
       Remarks: e.remarks || '',
       'Logged At': fmtDateTime(e.createdAt),
     }));
-    exportSheets(config.fileBase || 'Report', [{ name: config.title.slice(0, 31), rows }]);
+    printer.exportExcel(filtered, (photosOf) =>
+      exportSheets(config.fileBase || 'Report', [
+        { name: config.title.slice(0, 31), rows, photos: photosOf && filtered.map(photosOf) },
+      ])
+    );
   }
 
   const Icon = config.icon || IconAlert;
@@ -70,7 +74,7 @@ export default function FilteredReport({ assets, config }) {
         <div className="flex items-center gap-2">
           <PhotoToggle printer={printer} className="mr-1" />
           <PdfBtn sm printer={printer} disabled={!filtered.length} />
-          <Btn variant="gold" sm icon={<IconDownload size={15} />} onClick={exportExcel} disabled={!filtered.length}>Excel</Btn>
+          <ExcelBtn sm printer={printer} onClick={exportExcel} disabled={!filtered.length} />
         </div>
       </div>
 

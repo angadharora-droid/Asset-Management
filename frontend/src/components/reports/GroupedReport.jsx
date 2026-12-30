@@ -1,11 +1,11 @@
 import { Fragment, useMemo, useState } from 'react';
 import { inr } from '../../utils/format.js';
-import { Badge, Btn, inputCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
-import { IconSearch, IconDownload, IconClipboardList } from '../Icon.jsx';
+import { Badge, inputCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
+import { IconSearch, IconClipboardList } from '../Icon.jsx';
 import { groupAssets, distribution, totalUnits, totalValue, exportSheets, codeLabel } from './reportUtils.js';
 import ReportPrint from './ReportPrint.jsx';
 import { usePhotoPrint } from '../../hooks/usePhotoPrint.js';
-import { PhotoToggle, PdfBtn, PhotoRow } from './PrintPhotos.jsx';
+import { PhotoToggle, PdfBtn, ExcelBtn, PhotoRow } from './PrintPhotos.jsx';
 
 // A distribution bar (status or condition mix within a group).
 function MixBar({ counts, variantFor }) {
@@ -78,10 +78,13 @@ export default function GroupedReport({ assets, config }) {
         'Est. Value': e.estimatedValue ?? '',
       }))
     );
-    exportSheets(config.fileBase || config.groupNoun.replace(/\W+/g, '_'), [
-      { name: `${config.groupNoun} Summary`, rows: summary },
-      { name: 'Detail', rows: detail },
-    ]);
+    const entries = groups.flatMap((g) => g.entries); // same order as `detail`
+    printer.exportExcel(entries, (photosOf) =>
+      exportSheets(config.fileBase || config.groupNoun.replace(/\W+/g, '_'), [
+        { name: `${config.groupNoun} Summary`, rows: summary },
+        { name: 'Detail', rows: detail, photos: photosOf && entries.map(photosOf) },
+      ])
+    );
   }
 
   const units = totalUnits(assets);
@@ -109,9 +112,7 @@ export default function GroupedReport({ assets, config }) {
         <div className="flex items-center gap-2">
           <PhotoToggle printer={printer} className="mr-1" />
           <PdfBtn sm printer={printer} disabled={!filtered.length} />
-          <Btn variant="gold" sm icon={<IconDownload size={15} />} onClick={exportExcel} disabled={!groups.length}>
-            Excel
-          </Btn>
+          <ExcelBtn sm printer={printer} onClick={exportExcel} disabled={!groups.length} />
         </div>
       </div>
 
