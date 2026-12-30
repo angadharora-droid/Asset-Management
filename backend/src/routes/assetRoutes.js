@@ -4,6 +4,7 @@ import { requireAdmin } from '../middleware/auth.js';
 import {
   listAssets,
   getAsset,
+  listPhotos,
   nextCode,
   createAsset,
   updateAsset,
@@ -19,6 +20,7 @@ router.get('/', asyncHandler(listAssets));
 // NOTE: the specific "/meta/next-code" route must be declared before "/:code"
 // so it isn't captured by the dynamic code param.
 router.get('/meta/next-code', asyncHandler(nextCode));
+router.post('/photos', asyncHandler(listPhotos));
 router.post('/labels-printed', asyncHandler(markLabelsPrinted));
 router.get('/:code', asyncHandler(getAsset));
 router.post('/', asyncHandler(createAsset));

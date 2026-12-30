@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Badge, Btn, inputCls, selectCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
-import { IconSearch, IconDownload, IconPrinter, IconTag } from '../Icon.jsx';
+import { IconSearch, IconDownload, IconTag } from '../Icon.jsx';
 import { STATUS_OPTIONS, CONDITION_OPTIONS } from '../../constants/categories.js';
 import { tagRows, exportSheets } from './reportUtils.js';
 import ReportPrint from './ReportPrint.jsx';
+import { usePhotoPrint } from '../../hooks/usePhotoPrint.js';
+import { PhotoToggle, PdfBtn, PhotoRow } from './PrintPhotos.jsx';
 
 // Tag-wise report: every physical tag (unit) in the register as its own row,
 // expanded from each entry's condition segments so a split batch shows each
@@ -27,6 +29,11 @@ export default function TagWiseReport({ assets }) {
       }),
     [rows, q, statusF, conditionF]
   );
+
+  // Photos belong to the entry, not to one tag, so they print once: under the
+  // last listed tag of each entry (a photo added for one tag is captioned with it).
+  const printer = usePhotoPrint(useMemo(() => [...new Set(filtered.map((r) => r.asset))], [filtered]));
+  const endsEntry = (i) => filtered[i + 1]?.asset !== filtered[i].asset;
 
   function exportExcel() {
     const out = filtered.map((r) => ({
@@ -74,8 +81,9 @@ export default function TagWiseReport({ assets }) {
           <option value="">All condition</option>
           {CONDITION_OPTIONS.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <div className="flex gap-2">
-          <Btn variant="ghost" sm icon={<IconPrinter size={15} />} onClick={() => window.print()} disabled={!filtered.length}>PDF</Btn>
+        <div className="flex items-center gap-2">
+          <PhotoToggle printer={printer} className="mr-1" />
+          <PdfBtn sm printer={printer} disabled={!filtered.length} />
           <Btn variant="gold" sm icon={<IconDownload size={15} />} onClick={exportExcel} disabled={!filtered.length}>Excel</Btn>
         </div>
       </div>
@@ -132,15 +140,18 @@ export default function TagWiseReport({ assets }) {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((r) => (
-              <tr key={r.code}>
-                <td className="border border-line px-2 py-1 font-mono tnum whitespace-nowrap">{r.code}</td>
-                <td className="border border-line px-2 py-1">{r.name || '—'}</td>
-                <td className="border border-line px-2 py-1">{[r.floor, r.location].filter(Boolean).join(' · ') || '—'}</td>
-                <td className="border border-line px-2 py-1">{r.status}</td>
-                <td className="border border-line px-2 py-1">{r.condition}</td>
-                <td className="border border-line px-2 py-1">{r.accepted}</td>
-              </tr>
+            {filtered.map((r, i) => (
+              <Fragment key={r.code}>
+                <tr>
+                  <td className="border border-line px-2 py-1 font-mono tnum whitespace-nowrap">{r.code}</td>
+                  <td className="border border-line px-2 py-1">{r.name || '—'}</td>
+                  <td className="border border-line px-2 py-1">{[r.floor, r.location].filter(Boolean).join(' · ') || '—'}</td>
+                  <td className="border border-line px-2 py-1">{r.status}</td>
+                  <td className="border border-line px-2 py-1">{r.condition}</td>
+                  <td className="border border-line px-2 py-1">{r.accepted}</td>
+                </tr>
+                {endsEntry(i) && <PhotoRow photos={printer.photosFor(r.asset)} colSpan={6} />}
+              </Fragment>
             ))}
           </tbody>
         </table>

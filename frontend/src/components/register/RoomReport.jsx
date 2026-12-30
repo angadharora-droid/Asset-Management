@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { codeLabel } from '../../utils/asset.js';
 import { fmtDate, fmtDateTime, inr } from '../../utils/format.js';
 import { useSite } from '../../context/SiteContext.jsx';
 import { Badge, Btn, inputCls, statusVariant, conditionVariant, EmptyState } from '../ui.jsx';
-import { IconSearch, IconDownload, IconMapPin, IconClipboardList, IconPrinter } from '../Icon.jsx';
+import { IconSearch, IconDownload, IconMapPin, IconClipboardList } from '../Icon.jsx';
 import Modal from '../Modal.jsx';
+import { usePhotoPrint } from '../../hooks/usePhotoPrint.js';
+import { PhotoToggle, PdfBtn, PhotoRow } from '../reports/PrintPhotos.jsx';
 
 // How many physical tags an entry covers.
 const unitCount = (e) => (e.seqStart != null && e.seqEnd != null ? e.seqEnd - e.seqStart + 1 : 1);
@@ -65,6 +67,7 @@ export default function RoomReport({ assets, onClose }) {
       .filter(Boolean);
   }, [rooms, q]);
 
+  const printer = usePhotoPrint(useMemo(() => filtered.flatMap((r) => r.entries), [filtered]));
   const totalUnits = rooms.reduce((s, r) => s + r.units, 0);
 
   async function exportExcel() {
@@ -115,20 +118,17 @@ export default function RoomReport({ assets, onClose }) {
         </>
       }
       footer={
-        <div className="flex gap-2">
-          <Btn
-            variant="ghost"
-            icon={<IconPrinter size={16} />}
-            onClick={() => window.print()}
-            disabled={!filtered.length}
-            className="flex-1"
-          >
-            Save as PDF
-          </Btn>
-          <Btn variant="gold" icon={<IconDownload size={16} />} onClick={exportExcel} disabled={!rooms.length} className="flex-1">
-            Excel
-          </Btn>
-        </div>
+        <>
+          <PhotoToggle printer={printer} className="mb-2.5" />
+          <div className="flex gap-2">
+            <PdfBtn printer={printer} iconSize={16} disabled={!filtered.length} className="flex-1">
+              Save as PDF
+            </PdfBtn>
+            <Btn variant="gold" icon={<IconDownload size={16} />} onClick={exportExcel} disabled={!rooms.length} className="flex-1">
+              Excel
+            </Btn>
+          </div>
+        </>
       }
     >
       <div className="relative mb-3">
@@ -223,16 +223,19 @@ export default function RoomReport({ assets, onClose }) {
               </thead>
               <tbody>
                 {r.entries.map((e) => (
-                  <tr key={e.code}>
-                    <td className="border border-line px-2 py-1 font-mono tnum whitespace-nowrap">{codeLabel(e)}</td>
-                    <td className="border border-line px-2 py-1">{e.name || '—'}</td>
-                    <td className="border border-line px-2 py-1 tnum whitespace-nowrap">{e.qty} {e.uom}</td>
-                    <td className="border border-line px-2 py-1">{e.status}</td>
-                    <td className="border border-line px-2 py-1">{e.condition}</td>
-                    <td className="border border-line px-2 py-1 tnum whitespace-nowrap">
-                      {e.estimatedValue != null ? inr(e.estimatedValue) : '—'}
-                    </td>
-                  </tr>
+                  <Fragment key={e.code}>
+                    <tr>
+                      <td className="border border-line px-2 py-1 font-mono tnum whitespace-nowrap">{codeLabel(e)}</td>
+                      <td className="border border-line px-2 py-1">{e.name || '—'}</td>
+                      <td className="border border-line px-2 py-1 tnum whitespace-nowrap">{e.qty} {e.uom}</td>
+                      <td className="border border-line px-2 py-1">{e.status}</td>
+                      <td className="border border-line px-2 py-1">{e.condition}</td>
+                      <td className="border border-line px-2 py-1 tnum whitespace-nowrap">
+                        {e.estimatedValue != null ? inr(e.estimatedValue) : '—'}
+                      </td>
+                    </tr>
+                    <PhotoRow photos={printer.photosFor(e)} colSpan={6} />
+                  </Fragment>
                 ))}
               </tbody>
             </table>

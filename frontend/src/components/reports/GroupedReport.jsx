@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { inr } from '../../utils/format.js';
 import { Badge, Btn, inputCls, EmptyState, statusVariant, conditionVariant } from '../ui.jsx';
-import { IconSearch, IconDownload, IconPrinter, IconClipboardList } from '../Icon.jsx';
+import { IconSearch, IconDownload, IconClipboardList } from '../Icon.jsx';
 import { groupAssets, distribution, totalUnits, totalValue, exportSheets, codeLabel } from './reportUtils.js';
 import ReportPrint from './ReportPrint.jsx';
+import { usePhotoPrint } from '../../hooks/usePhotoPrint.js';
+import { PhotoToggle, PdfBtn, PhotoRow } from './PrintPhotos.jsx';
 
 // A distribution bar (status or condition mix within a group).
 function MixBar({ counts, variantFor }) {
@@ -49,6 +51,8 @@ export default function GroupedReport({ assets, config }) {
       })
       .filter(Boolean);
   }, [groups, q]);
+
+  const printer = usePhotoPrint(useMemo(() => filtered.flatMap((g) => g.entries), [filtered]));
 
   function exportExcel() {
     const summary = groups.map((g) => ({
@@ -102,10 +106,9 @@ export default function GroupedReport({ assets, config }) {
             aria-label={`Search ${config.groupNoun}`}
           />
         </div>
-        <div className="flex gap-2">
-          <Btn variant="ghost" sm icon={<IconPrinter size={15} />} onClick={() => window.print()} disabled={!filtered.length}>
-            PDF
-          </Btn>
+        <div className="flex items-center gap-2">
+          <PhotoToggle printer={printer} className="mr-1" />
+          <PdfBtn sm printer={printer} disabled={!filtered.length} />
           <Btn variant="gold" sm icon={<IconDownload size={15} />} onClick={exportExcel} disabled={!groups.length}>
             Excel
           </Btn>
@@ -178,13 +181,16 @@ export default function GroupedReport({ assets, config }) {
             </thead>
             <tbody>
               {g.entries.map((e) => (
-                <tr key={e.code}>
-                  <td className="border border-line px-2 py-1 font-mono tnum whitespace-nowrap">{codeLabel(e)}</td>
-                  <td className="border border-line px-2 py-1">{e.name || '—'}</td>
-                  <td className="border border-line px-2 py-1 tnum whitespace-nowrap">{e.qty} {e.uom}</td>
-                  <td className="border border-line px-2 py-1">{e.status}</td>
-                  <td className="border border-line px-2 py-1">{e.condition}</td>
-                </tr>
+                <Fragment key={e.code}>
+                  <tr>
+                    <td className="border border-line px-2 py-1 font-mono tnum whitespace-nowrap">{codeLabel(e)}</td>
+                    <td className="border border-line px-2 py-1">{e.name || '—'}</td>
+                    <td className="border border-line px-2 py-1 tnum whitespace-nowrap">{e.qty} {e.uom}</td>
+                    <td className="border border-line px-2 py-1">{e.status}</td>
+                    <td className="border border-line px-2 py-1">{e.condition}</td>
+                  </tr>
+                  <PhotoRow photos={printer.photosFor(e)} colSpan={5} />
+                </Fragment>
               ))}
             </tbody>
           </table>

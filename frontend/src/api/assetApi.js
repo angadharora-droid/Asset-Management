@@ -75,6 +75,8 @@ export function unwrap(promise) {
 export const getSites = () => unwrap(api.get('/sites'));
 export const getAssets = () => unwrap(api.get('/assets'));
 export const getAsset = (code) => unwrap(api.get(`/assets/${encodeURIComponent(code)}`));
+// Photos only, for up to 20 entries at a time: [{ code, photos }].
+export const getAssetPhotos = (codes) => unwrap(api.post('/assets/photos', { codes }));
 export const createAsset = (payload) => unwrap(api.post('/assets', payload));
 export const updateAsset = (code, payload) =>
   unwrap(api.put(`/assets/${encodeURIComponent(code)}`, payload));

@@ -180,6 +180,13 @@
     page-break-inside: avoid;
   }
 
+  /* An entry's photos stay on the same page as the entry's own row. */
+  #report-print .photo-row,
+  #roomreport-print .photo-row {
+    break-before: avoid;
+    page-break-before: avoid;
+  }
+
   /* Hidden on screen (display:none), shown only on paper. Positioned against
      the page (its parent is <body>), out of the modal's clipping containers. */
   #roomreport-print {

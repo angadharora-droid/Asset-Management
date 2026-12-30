@@ -31,7 +31,7 @@ const isException = (a) =>
   assetSegments(a).some((s) => (s.status || a.status) === 'Missing' || DAMAGED.includes(s.condition || a.condition));
 
 // The full catalogue. Each report knows how to render itself from the shared
-// `assets` list — nothing here hits the network.
+// `assets` list — only printing with photos hits the network.
 const SECTIONS = [
   {
     title: 'Overview & audit trail',

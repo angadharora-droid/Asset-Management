@@ -1,6 +1,6 @@
 // Shared helpers for the Reports hub. Everything here is derived purely from
 // the assets already in memory — no extra API calls — so every report stays in
-// sync with the live register.
+// sync with the live register. (Photos are the exception: see usePhotoPrint.)
 import { assetSegments, codeLabel, rangeCode } from '../../utils/asset.js';
 import { getSiteCode } from '../../api/assetApi.js';
 

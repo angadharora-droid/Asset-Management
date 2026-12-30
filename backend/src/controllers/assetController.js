@@ -182,6 +182,21 @@ export async function getAsset(req, res) {
   res.json(asset);
 }
 
+// POST /api/assets/photos  — photos only, for the entries a report is printing.
+// Body: { codes: [...] }. The cap keeps one response to a few MB of base64; the
+// client asks in batches.
+const MAX_PHOTO_CODES = 20;
+
+export async function listPhotos(req, res) {
+  const codes = Array.isArray(req.body?.codes) ? req.body.codes.map(String) : [];
+  if (!codes.length) return res.status(400).json({ message: 'No entries given.' });
+  if (codes.length > MAX_PHOTO_CODES) {
+    return res.status(400).json({ message: `Too many entries (max ${MAX_PHOTO_CODES}).` });
+  }
+  const assets = await req.models.Asset.find({ code: { $in: codes } }).select('-_id code photos').lean();
+  res.json(assets);
+}
+
 // GET /api/assets/meta/next-code?categoryCode=FFE&itemCode=CHR  — preview only
 export async function nextCode(req, res) {
   const categoryCode = String(req.query.categoryCode || '').toUpperCase();
